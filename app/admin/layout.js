@@ -8,7 +8,6 @@ export default function AdminLayout({ children }) {
   const router = useRouter();
   const pathname = usePathname();
 
-  // Ocultar el menú lateral si estamos en la pantalla de login
   if (pathname === "/admin/login") {
     return <>{children}</>;
   }
@@ -26,11 +25,10 @@ export default function AdminLayout({ children }) {
           <h2 className="text-xl font-extrabold">Estancia Vieja</h2>
           <p className="text-green-400 text-xs font-bold uppercase tracking-wider">Modo Administrador</p>
         </div>
-       <nav className="flex-1 space-y-2">
+        <nav className="flex-1 space-y-2">
           <Link href="/admin" className={`block px-4 py-3 rounded-xl transition ${pathname === "/admin" ? "bg-white/10 font-bold" : "text-gray-300 hover:bg-white/5 hover:text-white"}`}>
             Resumen
           </Link>
-
           <Link href="/admin/eventos" className={`block px-4 py-3 rounded-xl transition ${pathname.includes("/admin/eventos") ? "bg-white/10 font-bold" : "text-gray-300 hover:bg-white/5 hover:text-white"}`}>
             Eventos
           </Link>
@@ -43,8 +41,14 @@ export default function AdminLayout({ children }) {
           <Link href="/admin/residuos" className={`block px-4 py-3 rounded-xl transition ${pathname.includes("/admin/residuos") ? "bg-white/10 font-bold" : "text-gray-300 hover:bg-white/5 hover:text-white"}`}>
             Recolección de Residuos
           </Link>
+          <Link href="/admin/reclamos" className={`block px-4 py-3 rounded-xl transition ${pathname.includes("/admin/reclamos") ? "bg-white/10 font-bold text-amber-300" : "text-gray-300 hover:bg-white/5 hover:text-white"}`}>
+            Reclamos Vecinales
+          </Link>
           <Link href="/admin/deportes" className={`block px-4 py-3 rounded-xl transition ${pathname.includes("/admin/deportes") ? "bg-white/10 font-bold" : "text-gray-300 hover:bg-white/5 hover:text-white"}`}>
             Deportes
+          </Link>
+          <Link href="/admin/denuncias" className={`block px-4 py-3 rounded-xl transition ${pathname.includes("/admin/denuncias") ? "bg-white/10 font-bold text-red-300" : "text-gray-300 hover:bg-white/5 hover:text-white"}`}>
+            Denuncias
           </Link>
         </nav>
 

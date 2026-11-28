@@ -18,7 +18,6 @@ export default function GestorAlertas() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     
-    // Solución al Error 400: Enviamos la fecha generada desde el frontend
     const payload = {
       tipo_servicio: form.tipo_servicio,
       titulo_aviso: form.titulo_aviso,

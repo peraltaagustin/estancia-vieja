@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState({ eventos: 0, medicos: 0, alertas: 0 });
+  const [stats, setStats] = useState({ eventos: 0, medicos: 0, alertas: 0, reclamosNuevos: 0 });
   const router = useRouter();
 
   useEffect(() => {
@@ -16,17 +16,18 @@ export default function AdminDashboard() {
         return;
       }
 
-      // Ejecutar las tres consultas de conteo al mismo tiempo para mayor velocidad
-      const [eventosRes, medicosRes, alertasRes] = await Promise.all([
+      const [eventosRes, medicosRes, alertasRes, reclamosRes] = await Promise.all([
         supabase.from("eventos").select("id", { count: "exact", head: true }),
         supabase.from("medicos_salud").select("id", { count: "exact", head: true }),
-        supabase.from("servicios_publicos").select("id", { count: "exact", head: true })
+        supabase.from("servicios_publicos").select("id", { count: "exact", head: true }),
+        supabase.from("reclamos").select("id", { count: "exact", head: true }).eq("estado", "Nuevos") // Solo cuenta los no leídos
       ]);
 
       setStats({
         eventos: eventosRes.count || 0,
         medicos: medicosRes.count || 0,
-        alertas: alertasRes.count || 0
+        alertas: alertasRes.count || 0,
+        reclamosNuevos: reclamosRes.count || 0
       });
 
       setLoading(false);
@@ -45,7 +46,7 @@ export default function AdminDashboard() {
         <p className="text-gray-500 mt-2">Selecciona un módulo en el menú lateral para administrar la información.</p>
       </header>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
          <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 hover:shadow-md transition">
             <h3 className="text-gray-500 font-bold text-sm uppercase">Eventos Totales</h3>
             <p className="text-5xl font-extrabold text-green-700 mt-2">{stats.eventos}</p>
@@ -57,6 +58,10 @@ export default function AdminDashboard() {
          <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 hover:shadow-md transition">
             <h3 className="text-gray-500 font-bold text-sm uppercase">Alertas / Servicios</h3>
             <p className="text-5xl font-extrabold text-yellow-600 mt-2">{stats.alertas}</p>
+         </div>
+         <div className="bg-gradient-to-br from-amber-50 to-orange-50 p-6 rounded-2xl shadow-sm border border-orange-200 hover:shadow-md transition">
+            <h3 className="text-orange-800 font-bold text-sm uppercase">Reclamos Nuevos</h3>
+            <p className="text-5xl font-extrabold text-orange-600 mt-2">{stats.reclamosNuevos}</p>
          </div>
       </div>
     </>

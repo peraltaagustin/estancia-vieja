@@ -1,0 +1,903 @@
+﻿
+===== app/layout.js =====
+import { Geist, Geist_Mono } from "next/font/google";
+import "./globals.css";
+
+const geistSans = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
+
+export const metadata = {
+  title: "Estancia Vieja - Comuna Oficial",
+  description: "Portal oficial de la Comuna de Estancia Vieja, Córdoba.",
+};
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="es" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+      <body className="min-h-full flex flex-col">{children}</body>
+    </html>
+  );
+}
+
+
+
+===== components/Navbar.jsx =====
+"use client";
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { supabase } from '../lib/supabaseClient';
+
+export default function Navbar() {
+  const [alertaActiva, setAlertaActiva] = useState(null);
+
+  useEffect(() => {
+    const fetchAlerta = async () => {
+      const { data } = await supabase
+        .from('servicios_publicos')
+        .select('*')
+        .eq('estado', 'Activo')
+        .order('fecha_actualizacion', { ascending: false })
+        .limit(1);
+        
+      if (data && data.length > 0) {
+        setAlertaActiva(data[0]);
+      }
+    };
+    fetchAlerta();
+  }, []);
+
+  return (
+    <>
+      {alertaActiva && (
+        <div className="bg-yellow-400 text-yellow-900 text-sm font-bold py-2 text-center flex items-center justify-center gap-2 px-4 shadow-sm relative z-50">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+          <span className="uppercase text-xs tracking-wider mr-1">{alertaActiva.tipo_servicio}:</span> 
+          {alertaActiva.titulo_aviso}
+        </div>
+      )}
+
+      <nav className="bg-green-700 text-white shadow-md sticky top-0 z-40">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between h-16 items-center">
+            <div className="flex-shrink-0 flex items-center gap-2">
+              <div className="bg-white text-green-700 p-1.5 rounded-full">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+              </div>
+              <div className="flex flex-col leading-tight">
+                <span className="text-xl font-bold">Estancia Vieja</span>
+                <span className="text-[10px] uppercase tracking-wider">Comuna Oficial</span>
+              </div>
+            </div>
+            
+            <div className="hidden md:flex space-x-6 font-semibold text-sm">
+              <Link href="/" className="hover:text-green-200 transition">Inicio</Link>
+              <Link href="/salud" className="hover:text-green-200 transition">Salud</Link>
+              <Link href="/residuos" className="hover:text-green-200 transition">Residuos</Link>
+              <Link href="/seguridad" className="hover:text-green-200 transition">Seguridad</Link>
+              <Link href="/servicios" className="hover:text-green-200 transition">Servicios</Link>
+              <Link href="/deportes" className="hover:text-green-200 transition">Deportes</Link>
+              <Link href="/transporte" className="hover:text-green-200 transition">Transporte</Link>
+            </div>
+
+            <div>
+              <Link href="/admin" className="bg-gray-900 text-white px-4 py-2 rounded-lg text-sm hover:bg-gray-800 transition flex items-center gap-2 font-medium">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                Panel Admin
+              </Link>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </>
+  );
+}
+
+
+
+===== app/page.js =====
+"use client";
+import Navbar from "../components/Navbar";
+import Footer from "../components/Footer";
+import Image from "next/image";
+import { useEffect, useState } from "react";
+import { supabase } from "../lib/supabaseClient";
+import { motion } from "framer-motion"; 
+
+export default function Home() {
+  const [eventos, setEventos] = useState([]);
+  const [loadingEventos, setLoadingEventos] = useState(true);
+  const [eventoModal, setEventoModal] = useState(null);
+
+  useEffect(() => {
+    const fetchProximosEventos = async () => {
+      const hoy = new Date().toISOString().split('T')[0];
+      const { data } = await supabase
+        .from("eventos")
+        .select("*")
+        .gte("fecha_inicio", hoy)
+        .order("fecha_inicio", { ascending: true })
+        .limit(2); 
+        
+      if (data) setEventos(data);
+      setLoadingEventos(false);
+    };
+    fetchProximosEventos();
+  }, []);
+
+  // Carga el script oficial de Instagram
+
+
+  const formatearFecha = (fechaString) => {
+    if (!fechaString) return { dia: '--', mes: '---' };
+    const meses = ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"];
+    const partes = fechaString.split('-');
+    if(partes.length !== 3) return { dia: '--', mes: '---' };
+    return { dia: partes[2], mes: meses[parseInt(partes[1], 10) - 1] };
+  };
+
+  return (
+    <main className="min-h-screen bg-gray-50 flex flex-col relative overflow-hidden">
+      <Navbar />
+
+      <section className="relative w-full h-[450px] flex flex-col items-center justify-center overflow-hidden bg-slate-600">
+        <Image src="/banner.jpg" alt="Fondo Estancia Vieja" fill className="object-cover z-0 opacity-40 mix-blend-overlay" priority />
+        
+        <motion.div 
+          initial={{ opacity: 0, y: 40 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8, ease: "easeOut" }}
+          className="relative z-20 text-center text-white px-4 flex flex-col items-center justify-center -mt-16"
+        >
+          <span className="bg-white/20 border border-white/30 backdrop-blur-sm px-4 py-1 rounded-full text-sm font-medium mb-6">
+            Tierra del Indio Bamba
+          </span>
+          <h1 className="text-5xl md:text-7xl font-extrabold mb-4 drop-shadow-xl">
+            Bienvenido a<br/>Estancia Vieja
+          </h1>
+          <p className="text-lg md:text-2xl font-medium max-w-2xl mx-auto drop-shadow-md">
+            Naturaleza, tranquilidad y gestión comunal a tu servicio.
+          </p>
+        </motion.div>
+      </section>
+
+      {/* Botonera de 6 Columnas con Transporte */}
+      <section className="max-w-7xl mx-auto px-4 w-full relative z-30 -mt-20 mb-8">
+        <div className="bg-white rounded-3xl shadow-xl p-4 md:p-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 border border-gray-100">
+          {[
+            { href: "/salud", color: "bg-blue-600", icon: <><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M12 5 9.04 7.96a2.17 2.17 0 0 0 0 3.08v0c.82.82 2.13.85 3 .07l2.07-1.9a2.82 2.82 0 0 1 3.79 0l2.96 2.66"/><path d="m18 15-2-2"/><path d="m15 18-2-2"/></>, label: "Salud" },
+            { href: "/residuos", color: "bg-green-500", icon: <><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></>, label: "Residuos" },
+            { href: "/seguridad", color: "bg-red-600", icon: <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></>, label: "Seguridad" },
+            { href: "/servicios", color: "bg-amber-500", icon: <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>, label: "Servicios" },
+            { href: "/deportes", color: "bg-purple-600", icon: <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>, label: "Deportes" },
+            { href: "/transporte", color: "bg-teal-600", icon: <><path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></>, label: "Transporte" }
+          ].map((btn, index) => (
+            <motion.a 
+              key={btn.label}
+              href={btn.href} 
+              initial={{ opacity: 0, x: -50 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, margin: "-50px" }}
+              transition={{ duration: 0.5, delay: index * 0.1 }}
+              className={`${btn.color} text-white p-6 rounded-2xl shadow-sm hover:-translate-y-1 transition-transform flex flex-col items-center justify-center min-h-[140px] text-center group`}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="mb-3 w-10 h-10 group-hover:scale-110 transition" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                {btn.icon}
+              </svg>
+              <span className="font-bold">{btn.label}</span>
+            </motion.a>
+          ))}
+        </div>
+      </section>
+
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col lg:flex-row gap-8 mb-16">
+        <div className="lg:w-8/12 flex flex-col gap-8">
+          {/* Nuestra Comuna */}
+          <motion.div initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-100px" }} transition={{ duration: 0.6 }} className="bg-white rounded-3xl shadow-sm border border-gray-200 p-8 flex flex-col md:flex-row gap-8 items-center">
+            <div className="flex-1">
+              <h2 className="text-3xl font-extrabold text-[#1a2b4b] mb-2">Nuestra Comuna</h2>
+              <div className="w-12 h-1 bg-green-600 mb-6"></div>
+              <p className="text-gray-600 leading-relaxed text-[15px] mb-6">
+                Estancia Vieja es un lugar único donde la belleza de las sierras se encuentra con la paz y la tranquilidad que tu familia busca. Trabajamos día a día para mejorar nuestros servicios, cuidar el medio ambiente y fomentar el deporte y la salud en toda nuestra comunidad.
+              </p>
+              <a href="/historia" className="text-green-700 font-bold hover:underline flex items-center gap-1">
+                Conocer más sobre nuestra historia <span className="text-lg">→</span>
+              </a>
+            </div>
+            <div className="flex-1 bg-white rounded-2xl h-[200px] w-full flex items-center justify-center p-4 overflow-hidden">
+              <img src="/nuestraComuna.jpg" alt="Logo Estancia Vieja" className="max-h-[180px] w-auto object-contain" />
+            </div>
+          </motion.div>
+
+          {/* Turismo y Paisajes (corregido sin desbordes) */}
+          <motion.div initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-100px" }} transition={{ duration: 0.6, delay: 0.2 }} className="bg-white rounded-3xl shadow-sm border border-gray-200 p-8">
+            <h2 className="text-3xl font-extrabold text-[#1a2b4b] mb-2">Turismo y Paisajes</h2>
+            <div className="w-12 h-1 bg-green-600 mb-6"></div>
+            <p className="text-gray-600 leading-relaxed text-[15px] mb-8">
+              Descubrí los rincones mágicos de Estancia Vieja. Desde el imponente Monumento al Indio Bamba hasta nuestros senderos naturales rodeados de flora y fauna autóctona.
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Foto 1: Monumento */}
+              <div className="bg-gray-200 rounded-2xl h-[340px] relative overflow-hidden group">
+                <img
+                  src="/estancia1.jpg"
+                  alt="Monumento al Indio Bamba"
+                  className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                />
+                <div className="absolute bottom-3 left-3 bg-white/90 px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1 z-10 shadow-sm">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg> Monumento
+                </div>
+              </div>
+
+              {/* Columna derecha: Foto 2 + Video YouTube */}
+              <div className="flex flex-col gap-4">
+                <div className="bg-gray-200 rounded-2xl h-[162px] relative overflow-hidden group">
+                  <img
+                    src="/estancia2.jpg"
+                    alt="Paisajes de Estancia Vieja"
+                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                  />
+                </div>
+                <div className="bg-black rounded-2xl h-[162px] relative overflow-hidden">
+                  <iframe
+                    src="https://www.youtube.com/embed/fMN04s5ltdM"
+                    title="Video de Estancia Vieja"
+                    className="absolute inset-0 w-full h-full"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </div>
+              </div>
+            </div>
+          </motion.div>
+
+          {/* Próximos Eventos */}
+          <div className="mt-4">
+            <motion.div initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} className="flex justify-between items-end mb-6">
+              <div>
+                <h2 className="text-3xl font-extrabold text-[#1a2b4b]">Próximos Eventos</h2>
+                <p className="text-gray-500 mt-1">Cronograma de actividades</p>
+              </div>
+              <a href="/agenda" className="bg-gray-100 text-gray-700 font-medium px-4 py-2 rounded-xl text-sm hover:bg-gray-200 transition">Ver agenda completa</a>
+            </motion.div>
+            
+            {loadingEventos ? (
+              <div className="text-center py-8 font-bold text-gray-400">Cargando próximos eventos...</div>
+            ) : (
+              <div className="grid md:grid-cols-2 gap-6">
+                {eventos.map((ev, idx) => {
+                  const fecha = formatearFecha(ev.fecha_inicio);
+                  const imagenPortada = ev.imagen_url ? ev.imagen_url.split(',')[0] : null;
+
+                  return (
+                    <motion.div key={ev.id} initial={{ opacity: 0, scale: 0.95 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true, margin: "-50px" }} transition={{ duration: 0.5, delay: idx * 0.2 }} className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden flex flex-col hover:shadow-lg transition-shadow">
+                      <div className="h-48 bg-gray-200 relative overflow-hidden group">
+                        {imagenPortada && <img src={imagenPortada} alt={ev.titulo} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />}
+                        {imagenPortada && <div className="absolute inset-0 bg-black/20 transition-opacity group-hover:opacity-10"></div>}
+                        <div className="absolute top-4 left-4 bg-white rounded-lg p-2 text-center shadow-md min-w-[55px] leading-tight border border-gray-100 z-10">
+                          <div className="text-xl font-bold text-gray-900">{fecha.dia}</div>
+                          <div className="text-[10px] uppercase font-extrabold text-green-700">{fecha.mes}</div>
+                        </div>
+                      </div>
+                      <div className="p-6 flex-1 flex flex-col">
+                        <div className="text-xs text-gray-500 mb-2 flex items-center gap-1 font-bold">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg> {ev.hora || "Horario a confirmar"}
+                        </div>
+                        <h3 className="text-xl font-extrabold text-gray-900 mb-2">{ev.titulo}</h3>
+                        <p className="text-sm text-gray-600 line-clamp-2 mb-4">{ev.descripcion}</p>
+                        <div className="mt-auto pt-4 border-t border-gray-100">
+                          <button onClick={() => setEventoModal(ev)} className="w-full text-center text-green-600 font-bold text-sm hover:text-green-800 transition">Ver más detalles →</button>
+                        </div>
+                      </div>
+                    </motion.div>
+                  );
+                })}
+                {eventos.length === 0 && <div className="col-span-2 text-center py-12 bg-white rounded-3xl border border-gray-100 text-gray-500">No hay eventos programados próximamente.</div>}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Feed de Instagram */}
+      {/* Feed de Instagram */}
+        <motion.div initial={{ opacity: 0, x: 50 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ duration: 0.6 }} className="lg:w-4/12">
+          <div className="bg-white rounded-3xl shadow-sm border border-gray-200 overflow-hidden sticky top-24">
+            <div className="p-4 border-b border-gray-100 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 border flex items-center justify-center rounded-full">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>
+                </div>
+                <div className="leading-tight">
+                  <div className="font-bold text-sm text-gray-900">comunaestanciaviejaoficial</div>
+                  <div className="text-[11px] text-gray-500">Instagram Oficial</div>
+                </div>
+              </div>
+              <a href="https://www.instagram.com/comunaestanciaviejaoficial/?hl=es" target="_blank" rel="noopener noreferrer" className="bg-blue-500 hover:bg-blue-600 transition text-white text-xs font-bold px-4 py-1.5 rounded-lg">Seguir</a>
+            </div>
+            
+            <div className="p-3 flex flex-col items-center">
+              <div className="w-full rounded-2xl overflow-hidden border border-gray-100 bg-gray-50">
+               <iframe
+  src="https://www.instagram.com/p/DfpNE3CTDnD/embed/"
+  className="w-full h-[540px]"
+  frameBorder="0"
+  scrolling="no"
+  allowTransparency={true}
+  title="Publicación de Instagram"
+/>
+              </div>
+
+              <a href="https://www.instagram.com/comunaestanciaviejaoficial/?hl=es" target="_blank" rel="noopener noreferrer" className="block text-center text-blue-500 font-bold text-sm hover:underline mt-4 mb-2">
+                Ver más publicaciones en Instagram
+              </a>
+            </div>
+          </div>
+        </motion.div>
+      </section>
+
+      <Footer />
+
+      {eventoModal && (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <motion.div initial={{ scale: 0.9, opacity: 0, y: 20 }} animate={{ scale: 1, opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 300, damping: 25 }} className="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto relative shadow-2xl">
+            <button onClick={() => setEventoModal(null)} className="absolute top-4 right-4 w-10 h-10 bg-black/10 hover:bg-black/20 text-gray-800 rounded-full flex items-center justify-center z-50 transition"><svg width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+            <div className="p-8 md:p-10">
+              <div className="inline-block bg-green-100 text-green-800 font-bold px-3 py-1 rounded-lg text-sm mb-4">📅 {eventoModal.fecha_inicio} {eventoModal.hora && `• ${eventoModal.hora} hs`}</div>
+              <h2 className="text-3xl md:text-4xl font-extrabold text-gray-900 mb-4">{eventoModal.titulo}</h2>
+              <p className="text-gray-600 font-medium mb-8 flex items-center gap-2"><svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> {eventoModal.ubicacion || "Ubicación no especificada"}</p>
+              <div className="prose prose-green max-w-none text-gray-700 whitespace-pre-wrap mb-8 text-lg leading-relaxed">{eventoModal.descripcion}</div>
+              {eventoModal.imagen_url && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-8">
+                  {eventoModal.imagen_url.split(',').map((url, idx) => (<img key={idx} src={url} alt={`Imagen ${idx+1}`} className="w-full h-auto rounded-2xl shadow-sm border border-gray-100 object-cover" />))}
+                </div>
+              )}
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </main>
+  );
+}
+
+
+
+===== app/servicios/page.js =====
+"use client";
+import Navbar from "../../components/Navbar";
+import Footer from "../../components/Footer";
+import { useEffect, useState } from "react";
+import { supabase } from "../../lib/supabaseClient";
+import { motion } from "framer-motion";
+
+export default function Servicios() {
+  const [alertas, setAlertas] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [formReclamo, setFormReclamo] = useState({ nombre: "", telefono: "", tipo_servicio: "Agua", descripcion: "" });
+  const [enviando, setEnviando] = useState(false);
+  const [enviadoExito, setEnviadoExito] = useState(false);
+
+  useEffect(() => {
+    const fetchAlertas = async () => {
+      const { data } = await supabase.from("servicios_publicos").select("*").order("fecha_actualizacion", { ascending: false });
+      if (data) setAlertas(data);
+      setLoading(false);
+    };
+    fetchAlertas();
+  }, []);
+
+  const handleReclamoSubmit = async (e) => {
+    e.preventDefault();
+    setEnviando(true);
+    const { error } = await supabase.from("reclamos").insert([formReclamo]);
+    if (!error) {
+      setEnviadoExito(true);
+      setFormReclamo({ nombre: "", telefono: "", tipo_servicio: "Agua", descripcion: "" });
+      setTimeout(() => setEnviadoExito(false), 5000);
+    } else {
+      alert("Error al enviar el reclamo: " + error.message);
+    }
+    setEnviando(false);
+  };
+
+  return (
+    <main className="min-h-screen bg-gray-50 flex flex-col overflow-hidden">
+      <Navbar />
+
+      <section className="bg-amber-500 text-amber-950 py-16 px-4 text-center">
+        <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="max-w-4xl mx-auto">
+          <div className="w-16 h-16 bg-amber-100 text-amber-600 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-md">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          </div>
+          <h1 className="text-4xl md:text-5xl font-extrabold mb-4">Servicios Públicos</h1>
+          <p className="text-lg md:text-xl font-medium max-w-2xl mx-auto">
+            Estado de la red de agua, iluminación y mantenimiento comunal. Mantenete informado sobre cortes programados o trabajos en tu zona.
+          </p>
+        </motion.div>
+      </section>
+
+      <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16 flex-1 w-full">
+        
+        {/* Sección de Botones de Pago */}
+        <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="mb-16 grid grid-cols-1 md:grid-cols-2 gap-6">
+          <a href="#" className="bg-blue-500 hover:bg-blue-600 text-white rounded-3xl p-8 shadow-lg hover:shadow-xl transition-all hover:-translate-y-1 flex flex-col items-center justify-center text-center group">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="mb-4 group-hover:scale-110 transition"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            <h3 className="text-2xl font-bold mb-2">Pagar Agua</h3>
+            <p className="text-blue-100 font-medium">Aboná tu boleta de agua comunal de forma online, rápida y segura.</p>
+          </a>
+          <a href="#" className="bg-orange-500 hover:bg-orange-600 text-white rounded-3xl p-8 shadow-lg hover:shadow-xl transition-all hover:-translate-y-1 flex flex-col items-center justify-center text-center group">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="mb-4 group-hover:scale-110 transition"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            <h3 className="text-2xl font-bold mb-2">Pagar Luz</h3>
+            <p className="text-orange-100 font-medium">Consultá tu deuda y pagá el servicio eléctrico y alumbrado público.</p>
+          </a>
+        </motion.div>
+
+        <motion.h2 initial={{ opacity: 0, x: -20 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} className="text-2xl font-extrabold text-gray-800 mb-8 flex items-center gap-3">
+          <svg className="text-amber-500" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          Avisos y Alertas Recientes
+        </motion.h2>
+
+        {loading ? (
+          <div className="text-center py-12 text-gray-500 font-bold">Consultando estado de los servicios...</div>
+        ) : (
+          <div className="space-y-4 mb-16">
+            {alertas.map((alerta, idx) => (
+              <motion.div key={alerta.id} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: idx * 0.1 }} className={`p-6 rounded-2xl border-2 transition flex flex-col md:flex-row gap-4 items-start md:items-center ${alerta.estado === 'Activo' ? 'bg-amber-50 border-amber-200 shadow-sm' : 'bg-white border-gray-100 opacity-75'}`}>
+                <div className="flex-1">
+                  <div className="flex items-center gap-3 mb-2">
+                    <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${alerta.estado === 'Activo' ? 'bg-amber-200 text-amber-900' : 'bg-gray-200 text-gray-700'}`}>{alerta.tipo_servicio}</span>
+                    {alerta.estado === 'Resuelto' && (
+                      <span className="text-green-600 text-sm font-bold flex items-center gap-1"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg> Solucionado</span>
+                    )}
+                  </div>
+                  <h3 className={`text-lg font-bold ${alerta.estado === 'Activo' ? 'text-gray-900' : 'text-gray-600'}`}>{alerta.titulo_aviso}</h3>
+                </div>
+              </motion.div>
+            ))}
+            {alertas.length === 0 && (
+              <motion.div initial={{ opacity: 0, scale: 0.9 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }} className="bg-green-50 border-2 border-green-200 rounded-2xl p-8 text-center">
+                <div className="w-12 h-12 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-3"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="20 6 9 17 4 12"/></svg></div>
+                <h3 className="text-green-800 font-bold text-lg mb-1">Todos los servicios operan con normalidad</h3>
+                <p className="text-green-700">No hay alertas ni cortes registrados en este momento en Estancia Vieja.</p>
+              </motion.div>
+            )}
+          </div>
+        )}
+        
+        <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="bg-white border-2 border-gray-200 rounded-3xl p-8 shadow-xl relative overflow-hidden">
+          <div className="absolute top-0 left-0 w-2 h-full bg-amber-500"></div>
+          <h3 className="text-3xl font-extrabold text-gray-900 mb-2">Ingresar Reclamo o Consulta</h3>
+          <p className="text-gray-500 mb-8">Comunicate directo con la comuna para reportar luminarias rotas, baches o solicitar asistencia.</p>
+          
+          {enviadoExito ? (
+            <div className="bg-green-50 border border-green-200 text-green-800 p-6 rounded-2xl text-center font-bold text-lg flex items-center justify-center gap-3">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="20 6 9 17 4 12"/></svg>
+              ¡Reclamo enviado correctamente! Nos contactaremos a la brevedad.
+            </div>
+          ) : (
+            <form onSubmit={handleReclamoSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label className="block text-sm font-bold text-gray-700 mb-1">Nombre y Apellido</label>
+                <input type="text" required value={formReclamo.nombre} onChange={(e) => setFormReclamo({...formReclamo, nombre: e.target.value})} className="border border-gray-300 p-3 rounded-xl w-full focus:ring-2 focus:ring-amber-500 outline-none" />
+              </div>
+              <div>
+                <label className="block text-sm font-bold text-gray-700 mb-1">Teléfono (WhatsApp)</label>
+                <input type="tel" required placeholder="Ej: 3541123456" value={formReclamo.telefono} onChange={(e) => setFormReclamo({...formReclamo, telefono: e.target.value})} className="border border-gray-300 p-3 rounded-xl w-full focus:ring-2 focus:ring-amber-500 outline-none" />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-sm font-bold text-gray-700 mb-1">Tipo de Servicio Afectado</label>
+                <select value={formReclamo.tipo_servicio} onChange={(e) => setFormReclamo({...formReclamo, tipo_servicio: e.target.value})} className="border border-gray-300 p-3 rounded-xl w-full bg-white focus:ring-2 focus:ring-amber-500 outline-none">
+                  <option value="Agua">Red de Agua</option>
+                  <option value="Iluminación">Iluminación / Alumbrado</option>
+                  <option value="Calles">Mantenimiento de Calles</option>
+                  <option value="Basura">Recolección de Residuos</option>
+                  <option value="Otros">Otra consulta</option>
+                </select>
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-sm font-bold text-gray-700 mb-1">Detalle del reclamo y dirección exacta</label>
+                <textarea required value={formReclamo.descripcion} onChange={(e) => setFormReclamo({...formReclamo, descripcion: e.target.value})} className="border border-gray-300 p-3 rounded-xl w-full h-32 focus:ring-2 focus:ring-amber-500 outline-none" placeholder="Describe el problema y la dirección precisa..." />
+              </div>
+              <div className="md:col-span-2 flex justify-end">
+                <button type="submit" disabled={enviando} className="bg-gray-900 hover:bg-amber-500 hover:text-amber-950 text-white font-bold py-4 px-8 rounded-xl transition w-full md:w-auto flex items-center justify-center gap-2">
+                  {enviando ? "Enviando..." : "Enviar Reclamo a la Comuna"}
+                </button>
+              </div>
+            </form>
+          )}
+        </motion.div>
+      </section>
+
+      <Footer />
+    </main>
+  );
+}
+
+
+
+===== app/seguridad/page.js =====
+"use client";
+import Navbar from "../../components/Navbar";
+import Footer from "../../components/Footer";
+import { motion } from "framer-motion";
+
+export default function Seguridad() {
+  return (
+    <main className="min-h-screen bg-gray-50 flex flex-col overflow-hidden">
+      <Navbar />
+
+      <section className="bg-red-700 text-white py-16 px-4 text-center">
+        <motion.div 
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="max-w-4xl mx-auto"
+        >
+          <div className="w-16 h-16 bg-red-500 text-white rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg border border-red-400">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          </div>
+          <h1 className="text-4xl md:text-5xl font-extrabold mb-4">Seguridad Ciudadana</h1>
+          <p className="text-lg md:text-xl text-red-100 max-w-2xl mx-auto">
+            Directorio de emergencias y contactos útiles. Ante cualquier eventualidad, no dudes en comunicarte con las fuerzas de seguridad o la guardia comunal.
+          </p>
+        </motion.div>
+      </section>
+
+      <section className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16 flex-1 w-full">
+        <motion.h2 
+          initial={{ opacity: 0 }}
+          whileInView={{ opacity: 1 }}
+          viewport={{ once: true }}
+          className="text-2xl font-extrabold text-gray-800 mb-8"
+        >
+          Teléfonos de Emergencia
+        </motion.h2>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">
+          {[
+            { title: "Policía de Córdoba", subtitle: "Emergencias policiales", num: "101", color: "blue", icon: <><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></> },
+            { title: "Bomberos", subtitle: "Incendios y rescates", num: "100", color: "red", icon: <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/> },
+            { title: "Ambulancia (CEP)", subtitle: "Urgencias médicas", num: "107", color: "green", icon: <path d="M22 12h-4l-3 9L9 3l-3 9H2"/> }
+          ].map((item, idx) => (
+            <motion.div 
+              key={item.num}
+              initial={{ opacity: 0, scale: 0.9 }}
+              whileInView={{ opacity: 1, scale: 1 }}
+              viewport={{ once: true }}
+              transition={{ delay: idx * 0.15 }}
+              className="bg-white rounded-3xl p-6 shadow-sm border border-gray-100 flex flex-col items-center text-center hover:border-red-300 transition"
+            >
+              <div className={`w-16 h-16 bg-${item.color}-100 text-${item.color}-700 rounded-full flex items-center justify-center mb-4`}>
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">{item.icon}</svg>
+              </div>
+              <h3 className="text-xl font-bold text-gray-900 mb-1">{item.title}</h3>
+              <p className="text-gray-500 text-sm mb-4">{item.subtitle}</p>
+              <a href={`tel:${item.num}`} className={`w-full bg-${item.color}-600 hover:bg-${item.color}-700 text-white font-bold py-3 rounded-xl transition text-2xl tracking-widest`}>
+                {item.num}
+              </a>
+            </motion.div>
+          ))}
+        </div>
+
+        <motion.div 
+          initial={{ opacity: 0, y: 40 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          className="bg-white border border-gray-200 rounded-3xl overflow-hidden shadow-sm"
+        >
+          <div className="grid md:grid-cols-2">
+            <div className="p-8 md:border-r border-gray-100">
+              <h3 className="text-2xl font-bold text-gray-900 mb-2">Guardia Comunal</h3>
+              <p className="text-gray-600 mb-6">Personal municipal disponible para asistencia primaria, reclamos urgentes en vía pública o desvíos de tránsito.</p>
+              <a href="tel:03541208577" className="inline-flex items-center justify-center w-full bg-gray-900 hover:bg-gray-800 text-white font-bold py-4 rounded-xl transition text-lg gap-2">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                (3541) 208577
+              </a>
+            </div>
+            
+            <div className="bg-green-50 p-8 flex flex-col justify-center">
+              <h3 className="text-2xl font-bold text-green-900 mb-2">Red de Vecinos Alerta</h3>
+              <p className="text-green-800 mb-6">Sumate al grupo de WhatsApp oficial de seguridad comunal para estar en contacto directo con las autoridades y los vecinos.</p>
+              <a href="#" className="inline-flex items-center justify-center w-full bg-green-500 hover:bg-green-600 text-white font-bold py-4 rounded-xl transition text-lg gap-2 shadow-sm">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                Unirme al Grupo
+              </a>
+            </div>
+          </div>
+        </motion.div>
+      </section>
+
+      <Footer />
+    </main>
+  );
+}
+
+
+
+===== app/transporte/page.js =====
+"use client";
+import Navbar from "../../components/Navbar";
+import Footer from "../../components/Footer";
+import { motion } from "framer-motion";
+
+export default function Transporte() {
+  return (
+    <main className="min-h-screen bg-gray-50 flex flex-col overflow-hidden">
+      <Navbar />
+      <section className="bg-teal-700 text-white py-20 px-4 text-center flex-1 flex flex-col items-center justify-center">
+        <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }} className="max-w-3xl mx-auto">
+          <div className="w-24 h-24 bg-teal-500 text-white rounded-3xl flex items-center justify-center mx-auto mb-8 shadow-lg">
+            <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>
+          </div>
+          <h1 className="text-5xl md:text-6xl font-extrabold mb-6">Transporte Comunal</h1>
+          
+          <div className="bg-white/10 p-10 rounded-3xl border border-white/20 backdrop-blur-sm shadow-xl">
+            <h2 className="text-3xl font-bold text-teal-200 mb-4">🚧 ¡Próximamente!</h2>
+            <p className="text-lg md:text-xl text-teal-50 leading-relaxed">
+              Estamos desarrollando esta sección para que puedas ver el <strong>recorrido de los colectivos en tiempo real</strong>, conocer las paradas actualizadas y consultar los horarios oficiales. ¡Pronto estará disponible para todos los vecinos!
+            </p>
+          </div>
+          
+          <a href="/" className="inline-block mt-8 text-teal-200 hover:text-white font-bold transition text-lg">
+            ← Volver al inicio
+          </a>
+        </motion.div>
+      </section>
+      <Footer />
+    </main>
+  );
+}
+
+
+
+===== app/admin/layout.js =====
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { supabase } from "../../lib/supabaseClient";
+
+export default function AdminLayout({ children }) {
+  const router = useRouter();
+  const pathname = usePathname();
+
+  // Ocultar el menú lateral si estamos en la pantalla de login
+  if (pathname === "/admin/login") {
+    return <>{children}</>;
+  }
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    router.push("/admin/login");
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50 flex">
+      {/* Menú Lateral Persistente */}
+      <aside className="w-64 bg-[#1a2b4b] text-white p-6 flex flex-col sticky top-0 h-screen">
+        <div className="mb-10">
+          <h2 className="text-xl font-extrabold">Estancia Vieja</h2>
+          <p className="text-green-400 text-xs font-bold uppercase tracking-wider">Modo Administrador</p>
+        </div>
+       <nav className="flex-1 space-y-2">
+          <Link href="/admin" className={`block px-4 py-3 rounded-xl transition ${pathname === "/admin" ? "bg-white/10 font-bold" : "text-gray-300 hover:bg-white/5 hover:text-white"}`}>
+            Resumen
+          </Link>
+
+          <Link href="/admin/eventos" className={`block px-4 py-3 rounded-xl transition ${pathname.includes("/admin/eventos") ? "bg-white/10 font-bold" : "text-gray-300 hover:bg-white/5 hover:text-white"}`}>
+            Eventos
+          </Link>
+          <Link href="/admin/medicos" className={`block px-4 py-3 rounded-xl transition ${pathname.includes("/admin/medicos") ? "bg-white/10 font-bold" : "text-gray-300 hover:bg-white/5 hover:text-white"}`}>
+            Salud y Médicos
+          </Link>
+          <Link href="/admin/alertas" className={`block px-4 py-3 rounded-xl transition ${pathname.includes("/admin/alertas") ? "bg-white/10 font-bold" : "text-gray-300 hover:bg-white/5 hover:text-white"}`}>
+            Alertas Servicios
+          </Link>
+          <Link href="/admin/residuos" className={`block px-4 py-3 rounded-xl transition ${pathname.includes("/admin/residuos") ? "bg-white/10 font-bold" : "text-gray-300 hover:bg-white/5 hover:text-white"}`}>
+            Recolección de Residuos
+          </Link>
+          
+          {/* NUEVO ENLACE: Reclamos */}
+          <Link href="/admin/reclamos" className={`block px-4 py-3 rounded-xl transition ${pathname.includes("/admin/reclamos") ? "bg-white/10 font-bold text-amber-300" : "text-gray-300 hover:bg-white/5 hover:text-white"}`}>
+            Reclamos Vecinales
+          </Link>
+
+          <Link href="/admin/deportes" className={`block px-4 py-3 rounded-xl transition ${pathname.includes("/admin/deportes") ? "bg-white/10 font-bold" : "text-gray-300 hover:bg-white/5 hover:text-white"}`}>
+            Deportes
+          </Link>
+        </nav>
+
+        <button 
+          onClick={handleLogout}
+          className="mt-auto bg-red-500/20 text-red-400 font-bold py-3 rounded-xl hover:bg-red-500/30 transition"
+        >
+          Cerrar Sesión
+        </button>
+      </aside>
+
+      {/* Contenido Dinámico */}
+      <main className="flex-1 p-10 overflow-y-auto">
+        {children}
+      </main>
+    </div>
+  );
+}
+
+
+
+===== app/admin/reclamos/page.js =====
+"use client";
+import { useState, useEffect } from "react";
+import { supabase } from "../../../lib/supabaseClient";
+
+export default function GestorReclamos() {
+  const [reclamos, setReclamos] = useState([]);
+  
+  useEffect(() => { fetchReclamos(); }, []);
+
+  const fetchReclamos = async () => {
+    const { data } = await supabase.from("reclamos").select("*").order("created_at", { ascending: false });
+    if (data) setReclamos(data);
+  };
+
+  // Función nativa para arrastrar la tarjeta
+  const handleDragStart = (e, id) => {
+    e.dataTransfer.setData("reclamoId", id);
+  };
+
+  const handleDragOver = (e) => {
+    e.preventDefault(); // Necesario para permitir soltar (drop)
+  };
+
+  // Función al soltar la tarjeta en una nueva columna
+  const handleDrop = async (e, nuevoEstado) => {
+    e.preventDefault();
+    const id = e.dataTransfer.getData("reclamoId");
+    
+    // Actualizar visualmente al instante
+    setReclamos(prev => prev.map(r => r.id === id ? { ...r, estado: nuevoEstado } : r));
+    
+    // Guardar en Supabase
+    await supabase.from("reclamos").update({ estado: nuevoEstado }).eq("id", id);
+  };
+
+  // Cambiar la prioridad desde el select de la tarjeta
+  const cambiarPrioridad = async (id, nuevaPrioridad) => {
+    setReclamos(prev => prev.map(r => r.id === id ? { ...r, prioridad: nuevaPrioridad } : r));
+    await supabase.from("reclamos").update({ prioridad: nuevaPrioridad }).eq("id", id);
+  };
+
+  // Generar link de respuesta rápida de WhatsApp
+  const generarWhatsApp = (reclamo, tipoRespuesta) => {
+    let mensaje = "";
+    if (tipoRespuesta === "recibido") {
+      mensaje = `Hola ${reclamo.nombre}, te contactamos de la Comuna de Estancia Vieja. Recibimos tu reclamo sobre ${reclamo.tipo_servicio} y ya lo estamos gestionando.`;
+    } else if (tipoRespuesta === "resuelto") {
+      mensaje = `Hola ${reclamo.nombre}, te informamos desde la Comuna de Estancia Vieja que tu reclamo sobre ${reclamo.tipo_servicio} ya fue solucionado. ¡Gracias por avisarnos!`;
+    }
+    // Eliminar espacios y símbolos extraños del teléfono si los hubiera
+    const numLimpio = reclamo.telefono.replace(/\D/g, ''); 
+    return `https://wa.me/549${numLimpio}?text=${encodeURIComponent(mensaje)}`;
+  };
+
+  // Filtrar reclamos para cada columna
+  const nuevos = reclamos.filter(r => r.estado === "Nuevos");
+  const enProceso = reclamos.filter(r => r.estado === "En Proceso");
+  const resueltos = reclamos.filter(r => r.estado === "Resueltos");
+
+  // Componente interno para la tarjeta del reclamo
+  const TarjetaReclamo = ({ reclamo }) => {
+    const colorPrioridad = {
+      Alta: "bg-red-100 text-red-800 border-red-200",
+      Media: "bg-amber-100 text-amber-800 border-amber-200",
+      Baja: "bg-green-100 text-green-800 border-green-200"
+    }[reclamo.prioridad] || "bg-gray-100";
+
+    return (
+      <div 
+        draggable 
+        onDragStart={(e) => handleDragStart(e, reclamo.id)}
+        className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm mb-3 cursor-grab active:cursor-grabbing hover:border-blue-400 transition flex flex-col"
+      >
+        <div className="flex justify-between items-start mb-2">
+          <span className="text-xs font-bold uppercase tracking-wider text-gray-500 bg-gray-100 px-2 py-1 rounded">
+            {reclamo.tipo_servicio}
+          </span>
+          <select 
+            value={reclamo.prioridad} 
+            onChange={(e) => cambiarPrioridad(reclamo.id, e.target.value)}
+            className={`text-xs font-bold px-2 py-1 rounded outline-none border cursor-pointer ${colorPrioridad}`}
+          >
+            <option value="Alta">Prioridad Alta</option>
+            <option value="Media">Prioridad Media</option>
+            <option value="Baja">Prioridad Baja</option>
+          </select>
+        </div>
+        
+        <h4 className="font-bold text-gray-900 leading-tight mb-1">{reclamo.nombre}</h4>
+        <p className="text-xs text-blue-600 font-bold mb-3">📞 {reclamo.telefono}</p>
+        <p className="text-sm text-gray-700 bg-gray-50 p-2 rounded-lg border border-gray-100 flex-1 whitespace-pre-wrap">
+          {reclamo.descripcion}
+        </p>
+
+        <div className="mt-4 pt-3 border-t border-gray-100 flex justify-between gap-2">
+           <a href={generarWhatsApp(reclamo, 'recibido')} target="_blank" className="flex-1 bg-green-50 hover:bg-green-100 text-green-700 text-center text-xs font-bold py-2 rounded transition">
+             💬 Aviso Recibido
+           </a>
+           <a href={generarWhatsApp(reclamo, 'resuelto')} target="_blank" className="flex-1 bg-blue-50 hover:bg-blue-100 text-blue-700 text-center text-xs font-bold py-2 rounded transition">
+             ✅ Avisar Cierre
+           </a>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="h-full flex flex-col">
+      <header className="mb-6">
+        <h2 className="text-2xl font-extrabold text-gray-800">Tablero de Reclamos Vecinales</h2>
+        <p className="text-gray-500 mt-1">Arrastra y suelta las tarjetas para cambiar su estado.</p>
+      </header>
+
+      {/* Tablero Kanban (Estilo Trello) */}
+      <div className="flex-1 flex gap-6 overflow-x-auto pb-4">
+        
+        {/* Columna: Nuevos */}
+        <div 
+          onDragOver={handleDragOver} 
+          onDrop={(e) => handleDrop(e, "Nuevos")} 
+          className="bg-gray-100/80 rounded-2xl p-4 w-1/3 min-w-[320px] flex flex-col border border-gray-200"
+        >
+          <div className="flex justify-between items-center mb-4 px-2">
+            <h3 className="font-bold text-gray-700 uppercase text-sm tracking-wider">📥 Nuevos Ingresos</h3>
+            <span className="bg-gray-200 text-gray-600 font-bold px-2 py-0.5 rounded-full text-xs">{nuevos.length}</span>
+          </div>
+          <div className="flex-1 overflow-y-auto pr-2">
+            {nuevos.map(r => <TarjetaReclamo key={r.id} reclamo={r} />)}
+            {nuevos.length === 0 && <div className="text-center p-6 text-sm font-medium text-gray-400 border-2 border-dashed border-gray-300 rounded-xl">Arrastra reclamos aquí</div>}
+          </div>
+        </div>
+
+        {/* Columna: En Proceso */}
+        <div 
+          onDragOver={handleDragOver} 
+          onDrop={(e) => handleDrop(e, "En Proceso")} 
+          className="bg-amber-50/50 rounded-2xl p-4 w-1/3 min-w-[320px] flex flex-col border border-amber-200/50"
+        >
+          <div className="flex justify-between items-center mb-4 px-2">
+            <h3 className="font-bold text-amber-800 uppercase text-sm tracking-wider">🚧 En Proceso</h3>
+            <span className="bg-amber-200 text-amber-800 font-bold px-2 py-0.5 rounded-full text-xs">{enProceso.length}</span>
+          </div>
+          <div className="flex-1 overflow-y-auto pr-2">
+            {enProceso.map(r => <TarjetaReclamo key={r.id} reclamo={r} />)}
+            {enProceso.length === 0 && <div className="text-center p-6 text-sm font-medium text-amber-300 border-2 border-dashed border-amber-200 rounded-xl">Arrastra reclamos aquí</div>}
+          </div>
+        </div>
+
+        {/* Columna: Resueltos */}
+        <div 
+          onDragOver={handleDragOver} 
+          onDrop={(e) => handleDrop(e, "Resueltos")} 
+          className="bg-green-50/50 rounded-2xl p-4 w-1/3 min-w-[320px] flex flex-col border border-green-200/50"
+        >
+          <div className="flex justify-between items-center mb-4 px-2">
+            <h3 className="font-bold text-green-800 uppercase text-sm tracking-wider">✅ Resueltos</h3>
+            <span className="bg-green-200 text-green-800 font-bold px-2 py-0.5 rounded-full text-xs">{resueltos.length}</span>
+          </div>
+          <div className="flex-1 overflow-y-auto pr-2">
+            {resueltos.map(r => <TarjetaReclamo key={r.id} reclamo={r} />)}
+            {resueltos.length === 0 && <div className="text-center p-6 text-sm font-medium text-green-300 border-2 border-dashed border-green-200 rounded-xl">Arrastra reclamos aquí</div>}
+          </div>
+        </div>
+
+      </div>
+    </div>
+  );
+}
+
+
