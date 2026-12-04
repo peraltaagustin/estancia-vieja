@@ -4,7 +4,7 @@ import 'leaflet/dist/leaflet.css';
 
 export default function MapaResiduos({ zonas }) {
   // Coordenadas centrales aproximadas de Estancia Vieja
-  const center = [-31.3942, -64.4947];
+  const center = [-31.383416, -64.526704];
 
   return (
     <MapContainer 
@@ -39,7 +39,7 @@ export default function MapaResiduos({ zonas }) {
             );
           }
         } catch (error) {
-          console.error("Error al cargar polígono del barrio", zona.barrio);
+          console.error("Error al cargar polígono de barrio", zona.barrio);
         }
         return null;
       })}
