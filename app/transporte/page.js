@@ -4,7 +4,7 @@ import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
 import { motion } from "framer-motion";
 import dynamic from "next/dynamic";
-import { PARADAS_LINEA_1, PARADAS_LINEA_2 } from "../../components/MapaTransporte";
+import { PARADAS_LINEA_1, PARADAS_LINEA_2 } from "../../lib/rutasTransporte";
 
 const MapaTransporte = dynamic(() => import("../../components/MapaTransporte"), { ssr: false });
 
@@ -44,7 +44,6 @@ export default function Transporte() {
       </section>
 
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 flex-1 w-full space-y-12">
-        {/* Mapa + Tarjetas en vivo */}
         <div className="flex flex-col lg:flex-row gap-8">
           <div className="lg:w-2/3 flex flex-col">
             <div className="bg-white rounded-3xl shadow-sm border border-gray-200 overflow-hidden h-[480px]">
@@ -53,7 +52,6 @@ export default function Transporte() {
           </div>
 
           <div className="lg:w-1/3 flex flex-col gap-5">
-            {/* Unidad 01 */}
             <div className="bg-white rounded-3xl p-6 shadow-sm border-2 border-teal-100">
               <div className="flex items-center justify-between mb-4">
                 <span className="text-xs font-extrabold uppercase tracking-wider text-teal-700 bg-teal-50 px-3 py-1 rounded-full">
@@ -73,7 +71,6 @@ export default function Transporte() {
               </div>
             </div>
 
-            {/* Unidad 02 */}
             <div className="bg-white rounded-3xl p-6 shadow-sm border-2 border-blue-100">
               <div className="flex items-center justify-between mb-4">
                 <span className="text-xs font-extrabold uppercase tracking-wider text-blue-700 bg-blue-50 px-3 py-1 rounded-full">
@@ -95,7 +92,6 @@ export default function Transporte() {
           </div>
         </div>
 
-        {/* Tabla de Paradas, Horarios y Días de Servicio */}
         <div className="bg-white rounded-3xl shadow-sm border border-gray-200 p-6 md:p-8">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
             <div>
